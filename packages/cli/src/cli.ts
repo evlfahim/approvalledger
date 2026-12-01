@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CORE_VERSION, appendEntry, readEntries, verifyLedger, evaluatePolicy, type NewEntry } from '@approvalledger/core';
+import { CORE_VERSION, appendEntry, readEntries, verifyLedger, evaluatePolicy, toCsv, toMarkdown, replay, type NewEntry } from '@approvalledger/core';
 
 const DEFAULT_LEDGER = process.env.APPROVALLEDGER_LEDGER ?? 'ledger.jsonl';
 
@@ -30,12 +30,16 @@ Commands:
   list     List entries
   verify   Verify the hash chain
   check    Evaluate budget/policy for an agent
+  export   Export entries as CSV or Markdown
+  replay   Deterministic replay summary
   --version, --help
 Options:
   --ledger <path>   Ledger file (default: ${DEFAULT_LEDGER})
 Record options: --agent --tool --action --approver --cost --outcome [--timestamp]
 List options: --json
-Check options: --agent --cost --budget [--ask-threshold]`);
+Check options: --agent --cost --budget [--ask-threshold]
+Export options: --format csv|markdown [--json]
+Replay options: --json`);
 }
 
 async function cmdRecord(flags: Record<string, string | boolean>): Promise<void> {
@@ -128,6 +132,31 @@ async function cmdCheck(flags: Record<string, string | boolean>): Promise<void> 
   if (result.decision === 'deny') process.exit(1);
 }
 
+
+async function cmdExport(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const format = flagStr(flags, 'format') ?? 'markdown';
+  if (format !== 'csv' && format !== 'markdown') { console.error('--format must be csv or markdown'); process.exit(2); }
+  const entries = await readEntries(ledger);
+  if (flags.json) { console.log(JSON.stringify(entries, null, 2)); return; }
+  if (format === 'csv') process.stdout.write(toCsv(entries));
+  else process.stdout.write(toMarkdown(entries));
+}
+
+async function cmdReplay(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const entries = await readEntries(ledger);
+  const result = replay(entries);
+  if (flags.json) { console.log(JSON.stringify(result, null, 2)); return; }
+  console.log(`entries: ${result.entries}`);
+  console.log(`total cost: ${result.totalCost}`);
+  console.log('by agent:');
+  for (const [agent, r] of Object.entries(result.byAgent)) console.log(`  ${agent}: ${r.count} entries, cost=${r.cost}`);
+  console.log('by outcome:');
+  for (const [outcome, n] of Object.entries(result.byOutcome)) console.log(`  ${outcome}: ${n}`);
+  console.log(`final hash: ${result.finalHash || '(none)'}`);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const cmd = args[0];
@@ -138,6 +167,8 @@ async function main(): Promise<void> {
   if (cmd === 'list') return cmdList(flags);
   if (cmd === 'verify') return cmdVerify(flags);
   if (cmd === 'check') return cmdCheck(flags);
+  if (cmd === 'export') return cmdExport(flags);
+  if (cmd === 'replay') return cmdReplay(flags);
   console.error(`Unknown command: ${cmd}`);
   usage();
   process.exit(2);
