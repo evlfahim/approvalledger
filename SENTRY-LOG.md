@@ -1,0 +1,1 @@
+- 2026-12-01 18:04 Step 1 done: Scaffolded npm workspace with packages/core (@approvalledger/core library) and packages/cli (@approvalledger/cli with approvalledger bin), TypeScript NodeNext ESM, vitest at root. Build and typecheck pass; npm test runs 3 tests (core entry creation + CLI --version) all green.
