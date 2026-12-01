@@ -133,3 +133,23 @@ describe('cli verify detailed', { timeout: 20000 }, () => {
     expect(r.stdout).toContain('corrupt lines: 1');
   });
 });
+
+describe('per-command help', () => {
+  it('prints help for each command', { timeout: 30000 }, async () => {
+    for (const cmd of ['record', 'list', 'verify', 'check', 'export', 'replay']) {
+      const { code, stdout } = await cliRun([cmd, '--help']);
+      expect(code).toBe(0);
+      expect(stdout).toContain(`Usage: approvalledger ${cmd}`);
+    }
+  });
+
+  it('record --help documents stdout output', async () => {
+    const { stdout } = await cliRun(['record', '--help']);
+    expect(stdout).toContain('full entry JSON');
+  });
+
+  it('unknown command with --help exits 2', async () => {
+    const { code } = await cliRun(['bogus', '--help']);
+    expect(code).toBe(2);
+  });
+});

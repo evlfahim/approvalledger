@@ -42,6 +42,42 @@ Export options: --format csv|markdown [--json]
 Replay options: --json`);
 }
 
+
+const COMMAND_HELP: Record<string, string> = {
+  record: `Usage: approvalledger record --agent <a> --tool <t> --action <a> --approver <who> --cost <n> --outcome <approved|denied|failed> [--timestamp <iso>] [--ledger <path>]
+
+Record a new approval entry. Prints the full entry JSON (including id, prevHash, hash) to stdout on success.
+Exit codes: 0 success, 2 bad input.`,
+  list: `Usage: approvalledger list [--json] [--ledger <path>]
+
+List entries (human-readable, or JSON with --json).
+Exit codes: 0 success.`,
+  verify: `Usage: approvalledger verify [--json] [--ledger <path>]
+
+Verify the hash chain. Prints entries, corrupt lines, and OK/FAILED/MISSING.
+Exit codes: 0 ok, 1 missing ledger or verification failed.`,
+  check: `Usage: approvalledger check --agent <a> --cost <n> --budget <n> [--ask-threshold <0..1>] [--json] [--ledger <path>]
+
+Evaluate budget/policy for an agent.
+Exit codes: 0 allow/ask, 1 deny, 2 bad input.`,
+  export: `Usage: approvalledger export [--format csv|markdown] [--json] [--ledger <path>]
+
+Export entries as CSV or Markdown (deterministic, byte-identical).
+Exit codes: 0 success, 2 bad input.`,
+  replay: `Usage: approvalledger replay [--json] [--ledger <path>]
+
+Deterministic replay summary (totals, by agent/outcome, final hash).
+Exit codes: 0 success.`,
+};
+
+function commandHelp(cmd: string): void {
+  const h = COMMAND_HELP[cmd];
+  if (h) { console.log(h); return; }
+  console.error(`Unknown command: ${cmd}`);
+  usage();
+  process.exit(2);
+}
+
 async function cmdRecord(flags: Record<string, string | boolean>): Promise<void> {
   const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
   const agent = flagStr(flags, 'agent');
@@ -169,6 +205,7 @@ async function main(): Promise<void> {
   if (cmd === '--version' || cmd === '-v') { console.log(CORE_VERSION); return; }
   if (cmd === '--help' || cmd === '-h' || !cmd) { usage(); return; }
   const { flags } = parseFlags(args.slice(1));
+  if (flags['help'] || flags['h']) { commandHelp(cmd); return; }
   if (cmd === 'record') return cmdRecord(flags);
   if (cmd === 'list') return cmdList(flags);
   if (cmd === 'verify') return cmdVerify(flags);

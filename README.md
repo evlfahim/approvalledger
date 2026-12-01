@@ -37,6 +37,8 @@ The CLI is available via the workspace bin (`node packages/cli/dist/cli.js ...`)
 node packages/cli/dist/cli.js record \
   --agent coder --tool shell --action "npm test" \
   --approver alice --cost 0.42 --outcome approved
+# On success, record prints the full entry JSON to stdout (version, id, agent, tool,
+# action, approver, timestamp, cost, outcome, prevHash, hash). Exit 2 on bad input.
 
 # List entries
 node packages/cli/dist/cli.js list
@@ -59,6 +61,8 @@ node packages/cli/dist/cli.js replay
 ```
 
 All commands accept `--ledger <path>` (default: `ledger.jsonl`, or `$APPROVALLEDGER_LEDGER`).
+
+Every command supports `--help` (e.g. `approvalledger record --help`) for per-command usage, options and exit codes.
 
 ### Exit codes
 
