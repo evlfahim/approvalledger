@@ -1,0 +1,36 @@
+{
+  "name": "approvalledger-vscode",
+  "displayName": "ApprovalLedger",
+  "description": "Local-first approval ledger for agent/tool actions",
+  "version": "0.1.0",
+  "publisher": "approvalledger",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:approvalledger.openPanel"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "approvalledger.openPanel",
+        "title": "ApprovalLedger: Open Panel"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.6.0"
+  },
+  "type": "module"
+}
