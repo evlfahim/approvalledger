@@ -1,15 +1,113 @@
 #!/usr/bin/env node
-import { CORE_VERSION } from '@approvalledger/core';
+import { CORE_VERSION, appendEntry, readEntries, verifyLedger, type NewEntry } from '@approvalledger/core';
 
-const args = process.argv.slice(2);
-const cmd = args[0];
+const DEFAULT_LEDGER = process.env.APPROVALLEDGER_LEDGER ?? 'ledger.jsonl';
 
-if (cmd === '--version' || cmd === '-v') {
-  console.log(CORE_VERSION);
-} else if (cmd === '--help' || cmd === '-h' || !cmd) {
-  console.log('Usage: approvalledger <command>');
-  console.log('Commands: --version, --help');
-} else {
-  console.error(`Unknown command: ${cmd}`);
-  process.exit(1);
+function parseFlags(args: string[]): { positional: string[]; flags: Record<string, string | boolean> } {
+  const positional: string[] = [];
+  const flags: Record<string, string | boolean> = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) {
+      const key = a.slice(2);
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) flags[key] = true;
+      else { flags[key] = next; i++; }
+    } else positional.push(a);
+  }
+  return { positional, flags };
 }
+
+function flagStr(flags: Record<string, string | boolean>, key: string): string | undefined {
+  const v = flags[key];
+  return typeof v === 'string' ? v : undefined;
+}
+
+function usage(): void {
+  console.log(`Usage: approvalledger <command> [options]
+Commands:
+  record   Record a new approval entry
+  list     List entries
+  verify   Verify the hash chain
+  --version, --help
+Options:
+  --ledger <path>   Ledger file (default: ${DEFAULT_LEDGER})
+Record options: --agent --tool --action --approver --cost --outcome [--timestamp]
+List options: --json`);
+}
+
+async function cmdRecord(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const agent = flagStr(flags, 'agent');
+  const tool = flagStr(flags, 'tool');
+  const action = flagStr(flags, 'action');
+  const approver = flagStr(flags, 'approver');
+  const outcome = flagStr(flags, 'outcome');
+  const costRaw = flagStr(flags, 'cost');
+  const timestamp = flagStr(flags, 'timestamp') ?? new Date().toISOString();
+  const missing: string[] = [];
+  if (!agent) missing.push('--agent');
+  if (!tool) missing.push('--tool');
+  if (!action) missing.push('--action');
+  if (!approver) missing.push('--approver');
+  if (!outcome) missing.push('--outcome');
+  if (costRaw === undefined) missing.push('--cost');
+  if (missing.length) {
+    console.error(`Missing required options: ${missing.join(', ')}`);
+    process.exit(2);
+  }
+  const cost = Number(costRaw);
+  if (!Number.isFinite(cost) || cost < 0) {
+    console.error('--cost must be a non-negative number');
+    process.exit(2);
+  }
+  if (!['approved', 'denied', 'failed'].includes(outcome!)) {
+    console.error('--outcome must be one of: approved, denied, failed');
+    process.exit(2);
+  }
+  const partial: NewEntry = { agent: agent!, tool: tool!, action: action!, approver: approver!, timestamp, cost, outcome: outcome as NewEntry['outcome'] };
+  const entry = await appendEntry(ledger, partial);
+  console.log(JSON.stringify(entry, null, 2));
+}
+
+async function cmdList(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const entries = await readEntries(ledger);
+  if (flags.json) {
+    console.log(JSON.stringify(entries, null, 2));
+    return;
+  }
+  if (entries.length === 0) { console.log('(no entries)'); return; }
+  for (const e of entries) {
+    console.log(`${e.timestamp}  ${e.outcome.padEnd(8)}  ${e.agent}/${e.tool}  ${e.action}  cost=${e.cost}  by=${e.approver}`);
+  }
+}
+
+async function cmdVerify(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const result = await verifyLedger(ledger);
+  if (flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(`entries: ${result.entries}`);
+    if (result.ok) console.log('verify: OK');
+    else { console.log('verify: FAILED'); for (const e of result.errors) console.error(`  ${e}`); }
+  }
+  if (!result.ok) process.exit(1);
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const cmd = args[0];
+  if (cmd === '--version' || cmd === '-v') { console.log(CORE_VERSION); return; }
+  if (cmd === '--help' || cmd === '-h' || !cmd) { usage(); return; }
+  const { flags } = parseFlags(args.slice(1));
+  if (cmd === 'record') return cmdRecord(flags);
+  if (cmd === 'list') return cmdList(flags);
+  if (cmd === 'verify') return cmdVerify(flags);
+  console.error(`Unknown command: ${cmd}`);
+  usage();
+  process.exit(2);
+}
+
+main().catch((err) => { console.error(err.message ?? err); process.exit(1); });

@@ -28,7 +28,7 @@ VS Code extension: core logic lives in a standalone @approvalledger/core package
 ## Steps
 - [x] 1. Scaffold npm workspace with core package and CLI, add vitest, run npm test
 - [x] 2. Define entry schema (zod) and JSONL append/read/verify with hash chain, add tests
-- [ ] 3. Implement CLI record/list/verify commands, add integration tests
+- [x] 3. Implement CLI record/list/verify commands, add integration tests
 - [ ] 4. Add per-agent budget and policy (allow/ask/deny) evaluation, add tests
 - [ ] 5. Add export command (CSV/Markdown) and deterministic replay, add tests
 - [ ] 6. Add VS Code extension scaffold (package.json, webview panel) that shells out to the CLI, add smoke test
