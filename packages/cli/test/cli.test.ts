@@ -81,3 +81,28 @@ describe('cli', { timeout: 20000 }, () => {
     expect(r.stderr).toContain('--tool');
   });
 });
+
+describe('cli check', { timeout: 20000 }, () => {
+  it('allows within budget and denies over budget', async () => {
+    await cliRun(['record', '--ledger', ledger, '--agent', 'bot', '--tool', 't', '--action', 'x', '--approver', 'alice', '--cost', '2', '--outcome', 'approved']);
+    const ok = await cliRun(['check', '--ledger', ledger, '--agent', 'bot', '--cost', '1', '--budget', '10']);
+    expect(ok.code).toBe(0);
+    expect(ok.stdout).toContain('ALLOW');
+    const deny = await cliRun(['check', '--ledger', ledger, '--agent', 'bot', '--cost', '20', '--budget', '10']);
+    expect(deny.code).toBe(1);
+    expect(deny.stdout).toContain('DENY');
+  });
+
+  it('asks above threshold', async () => {
+    await cliRun(['record', '--ledger', ledger, '--agent', 'bot', '--tool', 't', '--action', 'x', '--approver', 'alice', '--cost', '8', '--outcome', 'approved']);
+    const r = await cliRun(['check', '--ledger', ledger, '--agent', 'bot', '--cost', '1', '--budget', '10']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('ASK');
+  });
+
+  it('fails with missing options', async () => {
+    const r = await cliRun(['check', '--ledger', ledger, '--agent', 'bot']);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--cost');
+  });
+});

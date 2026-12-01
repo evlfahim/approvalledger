@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CORE_VERSION, appendEntry, readEntries, verifyLedger, type NewEntry } from '@approvalledger/core';
+import { CORE_VERSION, appendEntry, readEntries, verifyLedger, evaluatePolicy, type NewEntry } from '@approvalledger/core';
 
 const DEFAULT_LEDGER = process.env.APPROVALLEDGER_LEDGER ?? 'ledger.jsonl';
 
@@ -29,11 +29,13 @@ Commands:
   record   Record a new approval entry
   list     List entries
   verify   Verify the hash chain
+  check    Evaluate budget/policy for an agent
   --version, --help
 Options:
   --ledger <path>   Ledger file (default: ${DEFAULT_LEDGER})
 Record options: --agent --tool --action --approver --cost --outcome [--timestamp]
-List options: --json`);
+List options: --json
+Check options: --agent --cost --budget [--ask-threshold]`);
 }
 
 async function cmdRecord(flags: Record<string, string | boolean>): Promise<void> {
@@ -96,6 +98,36 @@ async function cmdVerify(flags: Record<string, string | boolean>): Promise<void>
   if (!result.ok) process.exit(1);
 }
 
+
+async function cmdCheck(flags: Record<string, string | boolean>): Promise<void> {
+  const ledger = flagStr(flags, 'ledger') ?? DEFAULT_LEDGER;
+  const agent = flagStr(flags, 'agent');
+  const costRaw = flagStr(flags, 'cost');
+  const budgetRaw = flagStr(flags, 'budget');
+  const missing: string[] = [];
+  if (!agent) missing.push('--agent');
+  if (costRaw === undefined) missing.push('--cost');
+  if (budgetRaw === undefined) missing.push('--budget');
+  if (missing.length) {
+    console.error(`Missing required options: ${missing.join(', ')}`);
+    process.exit(2);
+  }
+  const cost = Number(costRaw);
+  const budget = Number(budgetRaw);
+  if (!Number.isFinite(cost) || cost < 0) { console.error('--cost must be a non-negative number'); process.exit(2); }
+  if (!Number.isFinite(budget) || budget < 0) { console.error('--budget must be a non-negative number'); process.exit(2); }
+  const thresholdRaw = flagStr(flags, 'ask-threshold');
+  const askThreshold = thresholdRaw !== undefined ? Number(thresholdRaw) : undefined;
+  if (askThreshold !== undefined && (!Number.isFinite(askThreshold) || askThreshold < 0 || askThreshold > 1)) {
+    console.error('--ask-threshold must be a number between 0 and 1'); process.exit(2);
+  }
+  const entries = await readEntries(ledger);
+  const result = evaluatePolicy({ agent: agent!, cost, budget, entries, askThreshold });
+  if (flags.json) console.log(JSON.stringify(result, null, 2));
+  else console.log(`${result.decision.toUpperCase()}  agent=${result.agent}  spent=${result.spent}  projected=${result.projected}  budget=${result.budget}  (${result.reason})`);
+  if (result.decision === 'deny') process.exit(1);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const cmd = args[0];
@@ -105,6 +137,7 @@ async function main(): Promise<void> {
   if (cmd === 'record') return cmdRecord(flags);
   if (cmd === 'list') return cmdList(flags);
   if (cmd === 'verify') return cmdVerify(flags);
+  if (cmd === 'check') return cmdCheck(flags);
   console.error(`Unknown command: ${cmd}`);
   usage();
   process.exit(2);
