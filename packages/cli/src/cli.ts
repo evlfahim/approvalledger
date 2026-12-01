@@ -95,11 +95,17 @@ async function cmdVerify(flags: Record<string, string | boolean>): Promise<void>
   if (flags.json) {
     console.log(JSON.stringify(result, null, 2));
   } else {
-    console.log(`entries: ${result.entries}`);
-    if (result.ok) console.log('verify: OK');
-    else { console.log('verify: FAILED'); for (const e of result.errors) console.error(`  ${e}`); }
+    if (result.missing) {
+      console.log('verify: MISSING');
+      console.error(`ledger not found: ${ledger}`);
+    } else {
+      console.log(`entries: ${result.entries}`);
+      console.log(`corrupt lines: ${result.corruptLines}`);
+      if (result.ok) console.log('verify: OK');
+      else { console.log('verify: FAILED'); for (const e of result.errors) console.error(`  ${e}`); }
+    }
   }
-  if (!result.ok) process.exit(1);
+  if (result.missing || !result.ok) process.exit(1);
 }
 
 

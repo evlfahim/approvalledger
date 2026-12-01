@@ -44,6 +44,8 @@ node packages/cli/dist/cli.js list --json
 
 # Verify the hash chain
 node packages/cli/dist/cli.js verify
+# Output: entries: N, corrupt lines: M, then "verify: OK" / "verify: FAILED" / "verify: MISSING"
+# Missing ledger exits 1; empty ledger is OK with entries: 0; corrupt lines are counted and reported
 
 # Check budget/policy for an agent (exit 1 on deny)
 node packages/cli/dist/cli.js check --agent coder --cost 0.50 --budget 5.00
@@ -61,7 +63,7 @@ All commands accept `--ledger <path>` (default: `ledger.jsonl`, or `$APPROVALLED
 ### Exit codes
 
 - `0` success
-- `1` verify failed / policy deny
+- `1` verify failed / missing ledger / policy deny
 - `2` bad input or usage error
 
 ## Library usage

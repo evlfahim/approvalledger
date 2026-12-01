@@ -4,30 +4,55 @@ import { randomUUID } from 'node:crypto';
 import { entrySchema, SCHEMA_VERSION, type LedgerEntry, type NewEntry } from './schema.js';
 import { hashEntry, GENESIS_HASH } from './hash.js';
 
-export async function readEntries(filePath: string): Promise<LedgerEntry[]> {
+export interface CorruptLine {
+  line: number;
+  error: string;
+}
+
+export interface DetailedRead {
+  missing: boolean;
+  entries: LedgerEntry[];
+  corrupt: CorruptLine[];
+}
+
+export async function readEntriesDetailed(filePath: string): Promise<DetailedRead> {
   let raw: string;
   try {
     raw = await readFile(filePath, 'utf8');
   } catch (err: any) {
-    if (err?.code === 'ENOENT') return [];
+    if (err?.code === 'ENOENT') return { missing: true, entries: [], corrupt: [] };
     throw err;
   }
   const entries: LedgerEntry[] = [];
-  const lines = raw.split('\n').filter((l) => l.trim().length > 0);
+  const corrupt: CorruptLine[] = [];
+  const lines = raw.split('\n');
   for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().length === 0) continue;
     let parsed: unknown;
     try {
-      parsed = JSON.parse(lines[i]);
+      parsed = JSON.parse(line);
     } catch {
-      throw new Error(`Ledger line ${i + 1}: invalid JSON`);
+      corrupt.push({ line: i + 1, error: 'invalid JSON' });
+      continue;
     }
     const result = entrySchema.safeParse(parsed);
     if (!result.success) {
-      throw new Error(`Ledger line ${i + 1}: schema violation: ${result.error.message}`);
+      corrupt.push({ line: i + 1, error: `schema violation: ${result.error.message}` });
+      continue;
     }
     entries.push(result.data);
   }
-  return entries;
+  return { missing: false, entries, corrupt };
+}
+
+export async function readEntries(filePath: string): Promise<LedgerEntry[]> {
+  const detailed = await readEntriesDetailed(filePath);
+  if (detailed.corrupt.length > 0) {
+    const first = detailed.corrupt[0];
+    throw new Error(`Ledger line ${first.line}: ${first.error}`);
+  }
+  return detailed.entries;
 }
 
 export async function appendEntry(filePath: string, partial: NewEntry): Promise<LedgerEntry> {
@@ -55,25 +80,32 @@ export async function appendEntry(filePath: string, partial: NewEntry): Promise<
 
 export interface VerifyResult {
   ok: boolean;
+  missing: boolean;
   entries: number;
+  corruptLines: number;
   errors: string[];
 }
 
 export async function verifyLedger(filePath: string): Promise<VerifyResult> {
-  const errors: string[] = [];
-  let entries: LedgerEntry[];
-  try {
-    entries = await readEntries(filePath);
-  } catch (err: any) {
-    return { ok: false, entries: 0, errors: [err.message] };
+  const detailed = await readEntriesDetailed(filePath);
+  if (detailed.missing) {
+    return { ok: false, missing: true, entries: 0, corruptLines: 0, errors: ['ledger file not found'] };
   }
+  const errors: string[] = [];
+  for (const c of detailed.corrupt) errors.push(`line ${c.line}: ${c.error}`);
   let prev = GENESIS_HASH;
-  for (let i = 0; i < entries.length; i++) {
-    const e = entries[i];
+  for (let i = 0; i < detailed.entries.length; i++) {
+    const e = detailed.entries[i];
     if (e.prevHash !== prev) errors.push(`entry ${i + 1} (${e.id}): prevHash mismatch`);
     const { hash, ...rest } = e;
     if (hashEntry(rest) !== hash) errors.push(`entry ${i + 1} (${e.id}): hash mismatch`);
     prev = e.hash;
   }
-  return { ok: errors.length === 0, entries: entries.length, errors };
+  return {
+    ok: errors.length === 0,
+    missing: false,
+    entries: detailed.entries.length,
+    corruptLines: detailed.corrupt.length,
+    errors,
+  };
 }

@@ -106,3 +106,30 @@ describe('cli check', { timeout: 20000 }, () => {
     expect(r.stderr).toContain('--cost');
   });
 });
+
+describe('cli verify detailed', { timeout: 20000 }, () => {
+  it('reports missing ledger with non-zero exit', async () => {
+    const r = await cliRun(['verify', '--ledger', ledger]);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain('MISSING');
+  });
+
+  it('reports empty ledger as OK with zero entries', async () => {
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(ledger, '');
+    const r = await cliRun(['verify', '--ledger', ledger]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('entries: 0');
+    expect(r.stdout).toContain('verify: OK');
+  });
+
+  it('reports corrupt-line count and keeps valid entries', async () => {
+    await cliRun(['record', '--ledger', ledger, '--agent', 'a', '--tool', 't', '--action', 'x', '--approver', 'alice', '--cost', '1', '--outcome', 'approved']);
+    const { appendFileSync } = await import('node:fs');
+    appendFileSync(ledger, 'garbage\n');
+    const r = await cliRun(['verify', '--ledger', ledger]);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain('entries: 1');
+    expect(r.stdout).toContain('corrupt lines: 1');
+  });
+});

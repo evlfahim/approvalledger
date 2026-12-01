@@ -35,5 +35,5 @@ VS Code extension: core logic lives in a standalone @approvalledger/core package
 - [x] 7. Write README with run instructions and plugin-wrapping guide, run full test suite
 - [x] 8. Remove committed cli.js/cli.d.ts from packages/cli/src and ensure dist/ is gitignored
 - [x] 9. Add a proper CSP meta tag with a random nonce (not Date.now()) to the webview HTML
-- [ ] 10. Make verify report corrupt-line count and distinguish missing ledger from empty ledger (non-zero exit or explicit warning)
+- [x] 10. Make verify report corrupt-line count and distinguish missing ledger from empty ledger (non-zero exit or explicit warning)
 - [ ] 11. Add per-command --help output and document record's stdout output in the README

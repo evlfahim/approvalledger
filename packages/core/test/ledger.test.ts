@@ -56,3 +56,37 @@ describe('append/read/verify', () => {
     expect(await readEntries(join(dir, 'nope.jsonl'))).toEqual([]);
   });
 });
+
+describe('verifyLedger detailed', () => {
+  it('reports missing ledger distinctly', async () => {
+    const v = await verifyLedger(join(dir, 'nope.jsonl'));
+    expect(v.missing).toBe(true);
+    expect(v.ok).toBe(false);
+    expect(v.entries).toBe(0);
+  });
+
+  it('reports empty ledger as ok with zero entries', async () => {
+    await writeFile(file, '');
+    const v = await verifyLedger(file);
+    expect(v.missing).toBe(false);
+    expect(v.ok).toBe(true);
+    expect(v.entries).toBe(0);
+    expect(v.corruptLines).toBe(0);
+  });
+
+  it('counts corrupt lines and keeps valid entries', async () => {
+    await appendEntry(file, base);
+    await appendEntry(file, { ...base, action: 'second', timestamp: '2024-01-01T00:01:00Z' });
+    const raw = await readFile(file, 'utf8');
+    const lines = raw.trim().split('\n');
+    lines.push('not json');
+    lines.push('{"version":1,"id":"x"}');
+    await writeFile(file, lines.join('\n') + '\n');
+    const v = await verifyLedger(file);
+    expect(v.missing).toBe(false);
+    expect(v.entries).toBe(2);
+    expect(v.corruptLines).toBe(2);
+    expect(v.ok).toBe(false);
+    expect(v.errors.some((e) => e.includes('line 3'))).toBe(true);
+  });
+});
