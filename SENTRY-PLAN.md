@@ -32,4 +32,4 @@ VS Code extension: core logic lives in a standalone @approvalledger/core package
 - [x] 4. Add per-agent budget and policy (allow/ask/deny) evaluation, add tests
 - [x] 5. Add export command (CSV/Markdown) and deterministic replay, add tests
 - [x] 6. Add VS Code extension scaffold (package.json, webview panel) that shells out to the CLI, add smoke test
-- [ ] 7. Write README with run instructions and plugin-wrapping guide, run full test suite
+- [x] 7. Write README with run instructions and plugin-wrapping guide, run full test suite
