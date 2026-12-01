@@ -26,7 +26,7 @@ TypeScript/Node (core library + CLI), plain web/HTML webview for VS Code, JSONL 
 VS Code extension: core logic lives in a standalone @approvalledger/core package (CLI + library); the extension is a thin webview panel that calls the core via child process or bundled module
 
 ## Steps
-- [ ] 1. Scaffold npm workspace with core package and CLI, add vitest, run npm test
+- [x] 1. Scaffold npm workspace with core package and CLI, add vitest, run npm test
 - [ ] 2. Define entry schema (zod) and JSONL append/read/verify with hash chain, add tests
 - [ ] 3. Implement CLI record/list/verify commands, add integration tests
 - [ ] 4. Add per-agent budget and policy (allow/ask/deny) evaluation, add tests
